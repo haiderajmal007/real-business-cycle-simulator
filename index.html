@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacroLab | Real Business Cycle simulator</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1b2030;--mute:#5b6478;--line:#e1e5ee;--accent:#3b5bdb;--y:#3b5bdb;--c:#2f9e44;--i:#e8590c;--k:#7048e8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1220;--card:#181c2e;--ink:#eceff7;--mute:#9aa3ba;--line:#2a3050;--accent:#7c93ff;--y:#7c93ff;--c:#51cf66;--i:#ff922b;--k:#b197fc}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+main{max-width:980px;margin:0 auto;padding:32px 20px 60px}
+.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+h1{font-size:clamp(28px,5vw,42px);margin:6px 0 8px}
+h2{margin:0 0 6px;font-size:22px}
+p.lead{color:var(--mute);max-width:640px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:22px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin:14px 0}
+label{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;margin:6px 0}
+.legend span::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--col)}
+svg{width:100%;height:auto;display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:20px}.stat small{color:var(--mute)}
+code{background:var(--bg);padding:2px 6px;border-radius:5px;font-size:.92em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+a{color:var(--accent)}
+footer{color:var(--mute);font-size:13px;margin-top:26px}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">Macroeconomics 2 · Interactive project · CLO 3</div>
+<h1>Real Business Cycle model</h1>
+<p class="lead">How does a productivity shock move output, consumption, investment and capital? Move the sliders and the 20-quarter response updates instantly. Values are illustrative model units, not real-world data.</p>
+
+<section class="card">
+<h2>Simulator</h2>
+<div class="controls">
+<div><label for="shock">Productivity shock <span id="shockV">+2.0%</span></label><input id="shock" type="range" min="-5" max="5" step="0.1" value="2"></div>
+<div><label for="rho">Persistence (how slowly it fades) <span id="rhoV">0.90</span></label><input id="rho" type="range" min="0" max="0.99" step="0.01" value="0.9"></div>
+</div>
+<div class="legend">
+<span style="--col:var(--y)">Output (Y)</span><span style="--col:var(--c)">Consumption (C)</span><span style="--col:var(--i)">Investment (I)</span><span style="--col:var(--k)">Capital (K)</span>
+</div>
+<svg id="chart" viewBox="0 0 800 380" role="img" aria-label="Impulse responses over 20 quarters"></svg>
+<div class="grid" id="stats"></div>
+<details style="margin-top:14px"><summary>Show the numbers (% deviation from steady state)</summary><div class="scroll" id="tbl"></div></details>
+</section>
+
+<section class="card">
+<h2>Equations, reasoning &amp; presentation</h2>
+<p><code>Y = A·K<sup>α</sup></code>, <code>Y = C + I</code>, <code>K′ = (1−δ)K + I</code>. Households choose consumption to maximise lifetime log utility with discount factor β; labour is fixed.</p>
+<p>The simulator log-linearises the model around its no-shock steady state with α = 0.33, β = 0.99, δ = 0.025. The productivity shock follows <code>z′ = ρz</code>; the saddle-path solution for consumption is found numerically. Steady state: K/Y = αβ/(1−β(1−δ)) ≈ 9.4 (quarterly), so I/Y ≈ 0.235 and C/Y ≈ 0.765.</p>
+<p><b>Reading the result.</b> A +2% shock raises output about 2% on impact (capital is fixed, so Y moves one-for-one with A). Because the shock is temporary, households smooth consumption and save the windfall, so investment jumps by far more than output and consumption by far less. Extra investment builds capital, which keeps output above trend after A has begun to fade; everything then returns to the steady state.</p>
+<p><b>To present:</b> (1) set shock +2%, persistence 0.90 and point to the impact quarter; (2) lower persistence to 0.5 and show consumption responding even less; (3) set the shock to −2% to show a recession as the mirror image.</p>
+<p><b>Limitations.</b> Labour is fixed, there is no inflation, money or demand-driven recession, and the model is linearised, so it is accurate only for small shocks.</p>
+</section>
+<footer>Sources: Kydland &amp; Prescott (1982); King &amp; Rebelo, <i>Resuscitating Real Business Cycles</i>. Parameters are standard simplified choices. <a href="report.pdf">Download the project report (PDF)</a></footer>
+</main>
+<script>
+const al=0.33,be=0.99,de=0.025,T=20;
+const rk=1/be-1+de;
+const KY=al*be/(1-be*(1-de)), sInv=de*KY, sCons=1-sInv; // I/Y and C/Y
+function irf(shock,rho){
+  const N=250,z=[];for(let t=0;t<=N+1;t++)z.push(shock*Math.pow(rho,t));
+  function run(c0){
+    let k=0,c=c0;const K=[0],C=[c0];
+    for(let t=0;t<N;t++){
+      const y=z[t]+al*k, ih=(y-sCons*c)/sInv;
+      const kn=(1-de)*k+de*ih;
+      const cn=c+be*rk*(z[t+1]+(al-1)*kn);
+      k=kn;c=cn;K.push(k);C.push(c);
+    }
+    return {K,C};
+  }
+  const a=run(0).K[N], b=run(1).K[N];
+  const c0=-a/(b-a), r=run(c0);
+  const out={Y:[],C:[],I:[],K:[]};
+  for(let t=0;t<T;t++){
+    const y=z[t]+al*r.K[t];
+    out.Y.push(y);out.C.push(r.C[t]);out.K.push(r.K[t]);
+    out.I.push((y-sCons*r.C[t])/sInv);
+  }
+  return out;
+}
+const cols={Y:'var(--y)',C:'var(--c)',I:'var(--i)',K:'var(--k)'};
+const names={Y:'Output',C:'Consumption',I:'Investment',K:'Capital'};
+function draw(){
+  const s=+document.getElementById('shock').value, rho=+document.getElementById('rho').value;
+  document.getElementById('shockV').textContent=(s>=0?'+':'')+s.toFixed(1)+'%';
+  document.getElementById('rhoV').textContent=rho.toFixed(2);
+  const d=irf(s,rho);
+  let mx=0.5;for(const k in d)for(const v of d[k])mx=Math.max(mx,Math.abs(v));
+  mx=Math.ceil(mx*1.1);
+  const W=800,H=380,L=56,R=16,Tp=14,B=36,pw=W-L-R,ph=H-Tp-B;
+  const X=t=>L+pw*t/(T-1), Yp=v=>Tp+ph*(1-(v+mx)/(2*mx));
+  let g='';
+  for(let i=-2;i<=2;i++){const v=mx*i/2;g+=`<line x1="${L}" x2="${W-R}" y1="${Yp(v)}" y2="${Yp(v)}" stroke="var(--line)" ${i==0?'stroke-width="1.5"':''}/><text x="${L-8}" y="${Yp(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v.toFixed(1)}%</text>`}
+  for(let t=0;t<T;t+=4)g+=`<text x="${X(t)}" y="${H-12}" text-anchor="middle" font-size="12" fill="var(--mute)">Q${t}</text>`;
+  g+=`<text x="${W/2}" y="${H-0}" text-anchor="middle" font-size="11" fill="var(--mute)">Quarters after the shock</text>`;
+  for(const k in d)g+=`<polyline fill="none" stroke="${cols[k]}" stroke-width="2.5" points="${d[k].map((v,t)=>X(t)+','+Yp(v)).join(' ')}"/>`;
+  document.getElementById('chart').innerHTML=g;
+  document.getElementById('stats').innerHTML=Object.keys(d).map(k=>`<div class="stat"><small>${names[k]} on impact</small><b style="color:${cols[k]}">${d[k][0].toFixed(2)}%</b></div>`).join('');
+  let h='<table><tr><th>Quarter</th>'+Object.keys(d).map(k=>`<th>${names[k]}</th>`).join('')+'</tr>';
+  for(let t=0;t<T;t++)h+=`<tr><td>${t}</td>`+Object.keys(d).map(k=>`<td>${d[k][t].toFixed(2)}</td>`).join('')+'</tr>';
+  document.getElementById('tbl').innerHTML=h+'</table>';
+}
+document.getElementById('shock').oninput=draw;document.getElementById('rho').oninput=draw;draw();
+</script>
+</body>
+</html>
