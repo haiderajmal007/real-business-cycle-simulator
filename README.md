@@ -2,9 +2,9 @@
 
 An interactive simulator showing how a productivity shock moves output, consumption, investment and capital over 20 quarters. Values are illustrative, not real-world data.
 
-- **GitHub Pages site:** Not yet published.
+- **GitHub Pages site:** [Real Business Cycle simulator](https://haiderajmal007.github.io/real-business-cycle-simulator/)
 - **Report:** [report.pdf](report.pdf)
-- **Video explanation:** YouTube link not yet supplied.
+- **Video explanation:** [REAL BUSINESS CYCLE MODEL](https://youtu.be/tspVLR9a80I)
 
 ## Model
 
